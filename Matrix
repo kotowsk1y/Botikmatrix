@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Matrix Scanner</title>
+  <!-- Официальный скрипт Telegram WebApp -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #000;
+      color: #00ff41;
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #matrix {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .panel {
+      position: relative;
+      z-index: 2;
+      width: 88%;
+      max-width: 380px;
+      background: rgba(0, 12, 0, 0.85);
+      border: 1px solid #00ff41;
+      box-shadow: 0 0 24px rgba(0, 255, 65, 0.35), inset 0 0 12px rgba(0, 255, 65, 0.15);
+      padding: 22px 18px;
+      border-radius: 8px;
+      backdrop-filter: blur(2px);
+    }
+
+    .title {
+      font-size: 14px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      opacity: 0.9;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dashed rgba(0, 255, 65, 0.4);
+      padding-bottom: 8px;
+    }
+
+    .line {
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 22px;
+    }
+
+    .ip-box {
+      margin: 16px 0;
+      padding: 14px;
+      text-align: center;
+      border: 1px solid #00ff41;
+      background: rgba(0, 255, 65, 0.08);
+    }
+
+    .ip-label {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      opacity: 0.8;
+      margin-bottom: 6px;
+    }
+
+    .ip-value {
+      font-size: 24px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px #00ff41;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      background: #00ff41;
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blink 0.8s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    .btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      background: transparent;
+      color: #00ff41;
+      border: 1px solid #00ff41;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: 0.2s;
+    }
+
+    .btn:active {
+      background: #00ff41;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="matrix"></canvas>
+
+  <div class="panel">
+    <div class="title">
+      <span>// TRACE_INIT</span>
+      <span id="status">SCANNING</span>
+    </div>
+
+    <div class="line" id="log1"></div>
+    <div class="line" id="log2"></div>
+
+    <div class="ip-box">
+      <div class="ip-label">ОБНАРУЖЕННЫЙ IP-АДРЕС</div>
+      <div class="ip-value" id="fakeIp">---.---.---.---</div>
+    </div>
+
+    <div class="line" id="log3"></div>
+
+    <button class="btn" id="closeBtn">ОТКЛЮЧИТЬСЯ</button>
+  </div>
+
+  <script>
+    // --- 1. Инициализация Telegram Mini App ---
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor?.("#000000");
+      tg.setBackgroundColor?.("#000000");
+    }
+
+    // --- 2. Эффект "Матрицы" ---
+    const canvas = document.getElementById("matrix");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const chars = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF";
+    const fontSize = 15;
+    let columns = Math.floor(canvas.width / fontSize);
+    let drops = Array(columns).fill(1);
+
+    function drawMatrix() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.06)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#00ff41";
+      ctx.font = fontSize + "px monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+    setInterval(drawMatrix, 40);
+
+    // --- 3. Генерация фейкового IP ---
+    function generateFakeIP() {
+      // Исключаем приватные/локальные диапазоны (10, 127, 172, 192)
+      const firstOctetPool = [45, 77, 89, 91, 95, 109, 146, 176, 185, 194, 212];
+      const a = firstOctetPool[Math.floor(Math.random() * firstOctetPool.length)];
+      const b = Math.floor(Math.random() * 255);
+      const c = Math.floor(Math.random() * 255);
+      const d = Math.floor(Math.random() * 253) + 1;
+      return `${a}.${b}.${c}.${d}`;
+    }
+
+    // --- 4. Анимация "взлома" и вывода текста ---
+    function typeText(el, text, speed = 35) {
+      return new Promise((resolve) => {
+        let i = 0;
+        el.innerHTML = "";
+        const timer = setInterval(() => {
+          el.textContent += text[i++];
+          if (i >= text.length) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, speed);
+      });
+    }
+
+    async function runSequence() {
+      const userName = tg?.initDataUnsafe?.user?.first_name || "GUEST";
+      await typeText(document.getElementById("log1"), `> TARGET: ${userName}`);
+      await typeText(document.getElementById("log2"), "> BYPASSING NODE...");
+
+      // Имитация перебора цифр перед фиксацией фейкового IP
+      const ipEl = document.getElementById("fakeIp");
+      const finalIp = generateFakeIP();
+      let ticks = 0;
+      const shuffle = setInterval(() => {
+        ipEl.textContent = generateFakeIP();
+        ticks++;
+        if (ticks > 18) {
+          clearInterval(shuffle);
+          ipEl.textContent = finalIp;
+          document.getElementById("status").textContent = "LOCKED";
+          typeText(document.getElementById("log3"), "> CONNECTION TRACED (PRANK).");
+        }
+      }, 65);
+    }
+
+    runSequence();
+
+    // --- 5. Закрытие Mini App ---
+    document.getElementById("closeBtn").addEventListener("click", () => {
+      if (tg) tg.close();
+      else window.close();
+    });
+  </script>
+</body>
+</html>
